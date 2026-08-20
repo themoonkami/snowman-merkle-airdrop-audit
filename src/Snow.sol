@@ -18,6 +18,17 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 contract Snow is ERC20, Ownable {
     using SafeERC20 for IERC20;
 
+    // q Ideal Userflow
+    // 1. User gets tokens either through farm or purchase (2 entry paths)
+    // 2. User stakes the tokens they own for an opportunity to claim nfts
+    // 3. User claims nfts via direct or signature claims 
+
+    // q Questions
+    // 4. Can a user transfer their NFT? what happpens to their staked tokens if they do?
+    // 5. Can a user purchase an NFT via secondary? If yes, is there an nft -> staked tokens mapping or can they "unstake tokens" without having staked any
+
+
+
     // >>> ERROR
     error S__NotAllowed();
     error S__ZeroAddress();
@@ -26,11 +37,12 @@ contract Snow is ERC20, Ownable {
     error S__SnowFarmingOver();
 
     // >>> VARIABLES
-    address private s_collector;
-    uint256 private s_earnTimer;
-    uint256 public s_buyFee;
-    uint256 private immutable i_farmingOver;
+    address private s_collector; // q who/how can change this fee collector address?
+    uint256 private s_earnTimer; // q timer for the weekly farm. per user or global? if global, how does it reset?
+    uint256 public s_buyFee; // q how much is this buyFee? would it have been better as a constant/immutable? is this capped at a value? setter function??
+    uint256 private immutable i_farmingOver; // q check against the earnTimer
 
+    // q what does this do?
     IERC20 i_weth;
 
     uint256 constant PRECISION = 10 ** 18;
@@ -40,7 +52,7 @@ contract Snow is ERC20, Ownable {
     event SnowBought(address indexed buyer, uint256 indexed amount);
     event SnowEarned(address indexed earner, uint256 indexed amount);
     event FeeCollected();
-    event NewCollector(address indexed newCollector);
+    event NewCollector(address indexed newCollector); // q how does one become a new collector?
 
     // >>> MODIFIERS
     modifier onlyCollector() {
@@ -89,6 +101,10 @@ contract Snow is ERC20, Ownable {
         emit SnowBought(msg.sender, amount);
     }
 
+    // @audit - high the earnTimer points to a Griefing/Dos/Loss of Function?
+    // 1. buying the token should not rest the claim timer
+    // 2. the claim timer for each user should be independent of one another 
+
     function earnSnow() external canFarmSnow {
         if (s_earnTimer != 0 && block.timestamp < (s_earnTimer + 1 weeks)) {
             revert S__Timer();
@@ -98,6 +114,7 @@ contract Snow is ERC20, Ownable {
         s_earnTimer = block.timestamp;
     }
 
+    // @audit -info use safeTransfer instead of Transfer?
     function collectFee() external onlyCollector {
         uint256 collection = i_weth.balanceOf(address(this));
         i_weth.transfer(s_collector, collection);

@@ -1,69 +1,82 @@
-## Snowman Merkle Airdrop
+```
+██╗  ██╗ █████╗ ███╗   ███╗██╗
+██║ ██╔╝██╔══██╗████╗ ████║██║
+█████╔╝ ███████║██╔████╔██║██║
+██╔═██╗ ██╔══██║██║╚██╔╝██║██║
+██║  ██╗██║  ██║██║ ╚═╝ ██║██║
+╚═╝  ╚═╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝
+```
 
-Snow in the middle of the year? You got it!!!
+# Snowman Merkle Airdrop — Security Audit
 
-In anticipation of the upcoming snow season, help secure the **Snowman Merkle Airdrop contract**.
+Personal audit of the [CodeHawks Snowman Merkle Airdrop contest](https://codehawks.cyfrin.io/), by [@themoonkami](https://x.com/themoonkami) completed as practice while working through Cyfrin Updraft's Advanced Foundry course.
+
+## Result
+
+Identified 2 of 3 valid High/Medium severity vulnerabilities, plus two additional valid Low findings — 4 of 5 total submissions judged valid.
+
+| # | Finding | Severity |
+|---|---------|----------|
+| 1 | `Snowman::mintSnowman()` has no access control, allowing any address to mint unlimited NFTs for free | High |
+| 2 | `SnowmanAirdrop::claimSnowman()` reconstructs the Merkle leaf/signature digest from live balance instead of the snapshotted amount, locking out legitimate claimants | Medium |
+| 3 | `SnowmanAirdrop::claimSnowman()` does not check `s_hasClaimedSnowman` before minting, allowing repeated claims against the same allocation | Low |
+| 4 | Global `Snow::s_earnTimer` allows any user to block another user's first-ever free `earnSnow()` claim | Low |
+
+![a photo of the codehawks result submission showing valid findings](codehawks-results.png)
+
+
+## Approach
+
+For every function in scope, I applied a simple three-question framework:
+1. **Who** can call this function, and what permissions gate it?
+2. **Why** would someone want to manipulate it? What reward do they get if it works in their favour?
+3. **How** would they actually get there. Through what sequence of calls?
+
+This allowed me trace full user flows end-to-end across `Snow.sol`, `Snowman.sol`, and `SnowmanAirdrop.sol`, rather than reviewing each contract in isolation.
+
+## Testing
+
+Beyond manual review, each major finding is backed by:
+- A hand-written Foundry unit test isolating the exact exploit
+- Stateful invariant fuzzing (via custom handler contracts) that independently discovers and auto-shrinks a minimal reproduction
+
+See [`test/`](./test) for the full test suite, [`test/handler/`](./test/handler) for fuzzing handlers, and [`test/stateful/`](./test/stateful) for invariant tests.
+
+See [`FINDINGS.md`](./FINDINGS.md) for full writeups.
+
+---
+
+## About the Protocol
+
 
 ![snowman image](snowman.png)
 
-[//]: # (contest-details-open)
+- **`Snow.sol`**
 
-### About
+  The `Snow` contract is an `ERC20` token that automatically makes one eligible to claim a `Snowman NFT`.
 
-- `Snow.sol`:
+  The `Snow` token is staked in the `SnowmanAirdrop` contract, and the staker receives `Snowman` NFTs in the value of how many `Snow` tokens they own.
 
-    The `Snow` contract is an `ERC20` token that automatically makes one eligible to claim a `Snowman NFT`.
+  The `Snow` token can either be earned for free once a week, or bought at any time, up until `::FARMING_DURATION` is over.
 
-    The `Snow` token is staked in the `SnowmanAirdrop` contract, and the staker receives `Snowman` NFTs in the value of how many `Snow` tokens they own.
+  The `Snow` token can be bought with either `WETH` or native `ETH`.
 
-    The `Snow` token can either be earned for free onece a week, or bought at anytime, up until during the `::FARMING_DURATION` is over.
+- **`Snowman.sol`**
 
-    The `Snow` token can be bought with either `WETH` or native `ETH`.
+  The `Snowman` contract is an `ERC721` contract that utilizes `Base64` encoding to achieve total on-chain storage.
 
-- `Snowman.sol`:
+  Stakers of the Snow token receive this NFT.
 
-    The `Snowman` contract is an `ERC721` contract that utilizes `Base64` encoding to achieve total on-chain storage.
+- **`SnowmanAirdrop.sol`**
 
-    Stakers of the Snow token receive this NFT.
+  The `SnowmanAirdrop` contract utilizes a `Merkle` tree implementation for a more efficient airdrop system.
 
-- `SnowmanAirdrop.sol`:
+  Recipients can either claim a `Snowman` NFT themselves, or have someone claim on their behalf using the recipient's `v`, `r`, `s` signatures.
 
-    The `SnowmanAirdrop` contract utilizes `Merkle` trees implementation for a more efficient airdrop system.
+  Recipients stake their `Snow` tokens and receive `Snowman` NFTs equal to their `Snow` balance in return.
 
-    Recipients can either claim a `Snowman` NFT themselves, or have someone claim on their behalf using the recipient's `v`, `r`, `s` signatures.
 
-    Recipients stake their `Snow` tokens and receive `Snowman` NFTS equal to their `Snow` balance in return
-
-### Resources:
-
-- Learn about Merkle trees [`here`](https://updraft.cyfrin.io/courses/advanced-foundry/merkle-airdrop/introduction) and [`here`](https://www.youtube.com/watch?v=s7C2KjZ9n2U)
-- Learn about ECDSA signtaures [`here`](https://www.youtube.com/watch?v=e3ugVpBBlhc)
-- Learn about Snowmen [`here`](https://en.wikipedia.org/wiki/Snowman)
-
-Goodluck ⛄
-
-[//]: # (contest-details-close)
-
-[//]: # (getting-started-open)
-
-### Set-up:
-
-```bash
-    git clone https://github.com/CodeHawks-Contests/2025-06-snowman-merkle-airdrop.git 
-    cd 2025-06-snowman-merkle-airdrop
-    git submodule update --init --recursive
-    forge build
-    forge test
-```
-
-The `Helper` script is used to deploy the `GenerateInput` and `SnowMerkle` scripts, and also set up the `TestSnowmanAirdrop` test suite. Refactor it for your tests as you see fit to get the necessary `input` and `output` `JSON` files.
-
-[//]: # (getting-started-close)
-
-[//]: # (scope-open)
-
-### Scope:
-
+### Scope
 ```
 src/
 ├── Snow.sol
@@ -79,18 +92,12 @@ script/
     └── output.json
 ```
 
-### Compatibility:
+### Set-up
 
-- Chain: Ethereum
-- Token: Native `ETH` and `WETH`
-
-[//]: # (scope-close)
-
-[//]: # (known-issues-open)
-
-### Known Issues
-
-None!
-
-[//]: # (known-issues-close)
-
+```bash
+git clone https://github.com/themoonkami/snowman-merkle-airdrop-audit.git
+cd snowman-merkle-airdrop audit
+git submodule update --init --recursive
+forge build
+forge test
+```

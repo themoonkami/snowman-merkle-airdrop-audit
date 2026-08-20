@@ -1,0 +1,11 @@
+{
+  "lib/forge-std": {
+    "rev": "f61e4dd133379a4536a54ee57a808c9c00019b60"
+  },
+  "lib/murky": {
+    "rev": "991e371eb1dfa9f86701869eb08ec4e98c3cc0b0"
+  },
+  "lib/openzeppelin-contracts": {
+    "rev": "239795bea728c8dca4deb6c66856dd58a6991112"
+  }
+}

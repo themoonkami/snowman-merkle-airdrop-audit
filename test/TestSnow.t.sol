@@ -106,4 +106,26 @@ contract TestSnow is Test {
         vm.expectRevert();
         snow.buySnow{value: FEE}(1);
     }
+
+    function testGlobalEarnTimerBlocksOtherUsers() public {
+    // Ashley earns first
+    vm.prank(ashley);
+    snow.earnSnow();
+    assert(snow.balanceOf(ashley) == 1);
+
+    // Victory tries to earn shortly after but is blocked because the earn timer is global, not per-user
+    vm.warp(block.timestamp + 1 days);
+    vm.prank(victory);
+    vm.expectRevert(Snow.S__Timer.selector);
+    snow.earnSnow();
+
+    // Victory's balance stays at 0 cause she can't claim anything
+    assert(snow.balanceOf(victory) == 0);
+
+    // After 1 week, victory can now earn
+    vm.warp(block.timestamp + 1 weeks);
+    vm.prank(victory);
+    snow.earnSnow(); 
+    assert(snow.balanceOf(victory) == 1);
+    }
 }

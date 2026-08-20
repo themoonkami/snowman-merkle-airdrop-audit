@@ -49,6 +49,8 @@ contract SnowmanAirdrop is EIP712, ReentrancyGuard {
     bytes32 private constant MESSAGE_TYPEHASH = keccak256("SnowmanClaim(addres receiver, uint256 amount)"); // keccak256 hash of the SnowmanClaim struct's type signature, used for EIP-712 compliant message signing
 
     // >>> EVENTS
+    // q no index?
+    // audit -info. there should be an indexer here that allows someone query addresses that minted.
     event SnowmanClaimedSuccessfully(address receiver, uint256 amount); // emitted when a Snowman is claimed successfully
 
     // >>> CONSTRUCTOR
@@ -77,9 +79,15 @@ contract SnowmanAirdrop is EIP712, ReentrancyGuard {
             revert SA__ZeroAmount();
         }
 
+        // q is there a check to see if the signature is valid for the address it is paired with? 
+
         if (!_isValidSignature(receiver, getMessageHash(receiver), v, r, s)) {
             revert SA__InvalidSignature();
         }
+
+        // q computing the leaf with the user's current balance instead of their snapshot balance means hashed results will differ
+        // so we will always get a revert, whether proper or not
+        // audit -high. Denial of service for normal user behaviour.
 
         uint256 amount = i_snow.balanceOf(receiver);
 
@@ -90,6 +98,9 @@ contract SnowmanAirdrop is EIP712, ReentrancyGuard {
         }
 
         i_snow.safeTransferFrom(receiver, address(this), amount); // send tokens to contract... akin to burning
+
+        // q if a user claims the nft, their balance is reset to zero. i assume this is the reason why there is no array that maps address -> claim status. but what if a user gets more tokens via buying with weth/eth or transfer from another user's balance, what stops them from claiming even more nfts? claiming far more than they are eligible for at snapshot time.
+        // ans no. merkle verify stops them
 
         s_hasClaimedSnowman[receiver] = true;
 

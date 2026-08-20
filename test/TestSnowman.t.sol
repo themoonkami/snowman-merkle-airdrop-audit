@@ -38,4 +38,18 @@ contract TestSnowman is Test {
 
         assert(nft.getTokenCounter() == 3);
     }
+
+    function testUnauthorizedMintBypassesStakeToClaimFlow() public {
+        // This is an attacker that has not interacted with the protocol and does not own snow tokens so is not eligible to claim nfts from the airdrop contract.
+        address attacker = makeAddr("attacker");
+
+        assert(nft.balanceOf(attacker) == 0);
+
+        // Yet they can mint directly, with zero eligibility, zero relationship to the protocol's staking/claim mechanism
+        vm.prank(attacker);
+        nft.mintSnowman(attacker, 5);
+
+        assert(nft.balanceOf(attacker) == 5);
+        assert(nft.ownerOf(0) == attacker);
+    }
 }
